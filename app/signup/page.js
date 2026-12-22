@@ -1,157 +1,61 @@
 'use client';
 
 import { useState } from 'react';
-import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
+import { Btn, Card, ErrorBanner, Field, Input } from '@/components/common';
 
-export default function Signup() {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const { signup } = useAuth();
+export default function SignupPage() {
+  const { signUp } = useAuth();
   const router = useRouter();
+  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [confirmSent, setConfirmSent] = useState(false);
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const handleSubmit = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     setError('');
-
-    if (password !== confirmPassword) {
-      setError('Passwords do not match');
-      return;
-    }
-
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long');
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const result = await signup(name, email, password);
-      if (result.success) {
-        router.push('/login?registered=true');
-      } else {
-        setError(result.error);
-      }
-    } catch (err) {
-      setError('An error occurred during signup');
-    } finally {
-      setLoading(false);
-    }
+    if (form.password.length < 8) return setError('Password must be at least 8 characters.');
+    if (form.password !== form.confirm) return setError('Passwords do not match.');
+    setBusy(true);
+    const res = await signUp(form.name.trim(), form.email.trim(), form.password);
+    setBusy(false);
+    if (res.error) return setError(res.error);
+    if (res.needsConfirmation) return setConfirmSent(true);
+    router.push('/profile?welcome=1');
+    router.refresh();
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
-        <div className="text-center">
-          <h2 className="mt-6 text-3xl font-extrabold text-white">
-            Create your account
-          </h2>
-          <p className="mt-2 text-sm text-gray-400">
-            Already have an account?{' '}
-            <Link href="/login" className="font-medium text-indigo-400 hover:text-indigo-300">
-              Sign in
-            </Link>
-          </p>
-        </div>
-
-        <div className="mt-8 bg-gray-800 py-8 px-4 shadow sm:rounded-lg sm:px-10 border border-gray-700">
-          <form className="space-y-6" onSubmit={handleSubmit}>
-            {error && (
-              <div className="rounded-md bg-red-900/50 p-4">
-                <div className="text-sm text-red-400">{error}</div>
-              </div>
-            )}
-
-            <div>
-              <label htmlFor="name" className="block text-sm font-medium text-gray-300">
-                Full name
-              </label>
-              <div className="mt-1">
-                <input
-                  id="name"
-                  name="name"
-                  type="text"
-                  autoComplete="name"
-                  required
-                  className="appearance-none block w-full px-3 py-2 border border-gray-600 rounded-md shadow-sm placeholder-gray-400 bg-gray-700 text-white focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-300">
-                Email address
-              </label>
-              <div className="mt-1">
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  className="appearance-none block w-full px-3 py-2 border border-gray-600 rounded-md shadow-sm placeholder-gray-400 bg-gray-700 text-white focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-300">
-                Password
-              </label>
-              <div className="mt-1">
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  className="appearance-none block w-full px-3 py-2 border border-gray-600 rounded-md shadow-sm placeholder-gray-400 bg-gray-700 text-white focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-300">
-                Confirm password
-              </label>
-              <div className="mt-1">
-                <input
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  className="appearance-none block w-full px-3 py-2 border border-gray-600 rounded-md shadow-sm placeholder-gray-400 bg-gray-700 text-white focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 focus:ring-offset-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? 'Creating account...' : 'Create account'}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
+    <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-10">
+      <Card className="w-full max-w-md p-8">
+        {confirmSent ? (
+          <div className="text-center">
+            <h1 className="text-2xl font-bold">Check your email</h1>
+            <p className="mt-3 text-gray-300">We sent a confirmation link to <strong>{form.email}</strong>. Open it to activate your account, then log in.</p>
+            <Link href="/login" className="mt-6 inline-block text-indigo-300 hover:underline">Back to log in</Link>
+          </div>
+        ) : (
+          <>
+            <h1 className="text-2xl font-bold">Create your account</h1>
+            <p className="mt-1 text-sm text-gray-400">Join SkillSync and find your next teammate.</p>
+            <form onSubmit={submit} className="mt-6 space-y-4">
+              <ErrorBanner message={error} />
+              <Field label="Full name" id="name"><Input id="name" required maxLength={100} autoComplete="name" value={form.name} onChange={set('name')} /></Field>
+              <Field label="Email" id="email"><Input id="email" type="email" required autoComplete="email" value={form.email} onChange={set('email')} /></Field>
+              <Field label="Password" id="password" hint="At least 8 characters."><Input id="password" type="password" required autoComplete="new-password" value={form.password} onChange={set('password')} /></Field>
+              <Field label="Confirm password" id="confirm"><Input id="confirm" type="password" required autoComplete="new-password" value={form.confirm} onChange={set('confirm')} /></Field>
+              <Btn type="submit" loading={busy} className="w-full">Sign up</Btn>
+            </form>
+            <p className="mt-6 text-center text-sm text-gray-400">
+              Already have an account? <Link href="/login" className="text-indigo-300 hover:underline">Log in</Link>
+            </p>
+          </>
+        )}
+      </Card>
     </div>
   );
-} 
+}

@@ -32,17 +32,17 @@ export function HeroSection() {
 
   const handleFindStudents = () => {
     if (user) {
-      router.push('/users');
+      router.push('/people');
     } else {
-      router.push('/login?redirect=/users');
+      router.push('/login?redirect=/people');
     }
   };
 
   const handleSkillShoutout = () => {
     if (user) {
-      router.push('/shoutout');
+      router.push('/shoutouts');
     } else {
-      router.push('/login?redirect=/shoutout');
+      router.push('/login?redirect=/shoutouts');
     }
   };
 

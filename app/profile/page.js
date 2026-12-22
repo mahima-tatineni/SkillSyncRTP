@@ -1,214 +1,74 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { useAuth } from '@/context/AuthContext';
-import { useRouter } from 'next/navigation';
-import { format } from 'date-fns';
+import { parseSkills } from '@/lib/format';
+import { Avatar, Btn, Card, Container, ErrorBanner, Field, Input, PageHeader, Textarea } from '@/components/common';
 
-export default function Shoutouts() {
-  const { user } = useAuth();
-  const router = useRouter();
-  const [shoutouts, setShoutouts] = useState([]);
-  const [loading, setLoading] = useState(true);
+function ProfileForm() {
+  const { profile, updateProfile } = useAuth();
+  const welcome = useSearchParams().get('welcome');
+  const [f, setF] = useState({
+    name: profile?.name ?? '', college: profile?.college ?? '', degree: profile?.degree ?? '',
+    year: profile?.year ?? '', bio: profile?.bio ?? '', skills: (profile?.skills ?? []).join(', '),
+    github_url: profile?.github_url ?? '', linkedin_url: profile?.linkedin_url ?? '', availability: profile?.availability ?? '',
+  });
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [filters, setFilters] = useState({
-    urgency: 'all',
-    projectType: 'all',
-    search: ''
-  });
+  const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
 
-  useEffect(() => {
-    if (!user) {
-      router.push('/login?redirect=/profile');
-      return;
-    }
-    fetchShoutouts();
-  }, [user]);
+  if (!profile) return <ErrorBanner message="Your profile could not be loaded. Please refresh the page." />;
 
-  const fetchShoutouts = async () => {
-    try {
-      setLoading(true);
-      setError('');
-      const token = localStorage.getItem('token');
-      const response = await fetch('/api/shoutouts', {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      const data = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to fetch shoutouts');
-      }
-
-      setShoutouts(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true); setError('');
+    const { error } = await updateProfile({
+      name: f.name.trim(), college: f.college.trim(), degree: f.degree.trim(),
+      year: f.year === '' ? null : Number(f.year), bio: f.bio.trim(), skills: parseSkills(f.skills),
+      github_url: f.github_url.trim(), linkedin_url: f.linkedin_url.trim(), availability: f.availability.trim(),
+    });
+    setBusy(false);
+    if (error) return setError(error);
+    toast.success('Profile saved');
   };
-
-  const getUrgencyColor = (urgency) => {
-    switch (urgency) {
-      case 'urgent':
-        return 'bg-red-500/20 text-red-400 border-red-500/30';
-      case 'high':
-        return 'bg-orange-500/20 text-orange-400 border-orange-500/30';
-      case 'medium':
-        return 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30';
-      default:
-        return 'bg-green-500/20 text-green-400 border-green-500/30';
-    }
-  };
-
-  const filteredShoutouts = shoutouts.filter(shoutout => {
-    const matchesUrgency = filters.urgency === 'all' || shoutout.urgency === filters.urgency;
-    const matchesProjectType = filters.projectType === 'all' || shoutout.projectType === filters.projectType;
-    const matchesSearch = shoutout.title.toLowerCase().includes(filters.search.toLowerCase()) ||
-                         shoutout.description.toLowerCase().includes(filters.search.toLowerCase()) ||
-                         shoutout.requiredSkills.some(skill => skill.toLowerCase().includes(filters.search.toLowerCase()));
-    return matchesUrgency && matchesProjectType && matchesSearch;
-  });
-
-  if (!user) return null;
 
   return (
-    <div className="py-12 bg-gradient-to-b from-gray-900 to-black min-h-screen">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-12">
-          <h1 className="text-4xl font-bold text-white sm:text-5xl bg-clip-text text-transparent bg-gradient-to-r from-primary to-blue-500">
-            Skill Shoutouts
-          </h1>
-          <p className="mt-4 text-xl text-gray-400 max-w-2xl mx-auto">
-            Find urgent projects that need your skills
-          </p>
+    <>
+      {welcome && <div className="mb-6 rounded-lg border border-indigo-400/40 bg-indigo-500/10 px-4 py-3 text-sm text-indigo-100">Welcome to SkillSync! Add your skills and a short bio so others can find you.</div>}
+      <Card>
+        <div className="mb-6 flex items-center gap-4">
+          <Avatar name={f.name || profile.name} className="h-14 w-14 text-lg" />
+          <div><p className="font-semibold">{profile.name}</p><p className="text-sm text-gray-400">{profile.email}</p></div>
         </div>
-
-        {/* Filters */}
-        <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
-            <label htmlFor="urgency" className="block text-sm font-medium text-gray-300 mb-1">
-              Urgency Level
-            </label>
-            <select
-              id="urgency"
-              value={filters.urgency}
-              onChange={(e) => setFilters({ ...filters, urgency: e.target.value })}
-              className="block w-full rounded-lg border-gray-700 bg-gray-800/80 text-white shadow-sm focus:border-primary focus:ring-2 focus:ring-primary/50 transition-all duration-300 sm:text-sm"
-            >
-              <option value="all">All Urgency Levels</option>
-              <option value="urgent">Urgent</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
-            </select>
+        <form onSubmit={submit} className="space-y-4">
+          <ErrorBanner message={error} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Full name" id="f-name"><Input id="f-name" required maxLength={100} value={f.name} onChange={set('name')} /></Field>
+            <Field label="College / university" id="f-college"><Input id="f-college" value={f.college} onChange={set('college')} /></Field>
+            <Field label="Degree / program" id="f-degree"><Input id="f-degree" value={f.degree} onChange={set('degree')} /></Field>
+            <Field label="Year of study" id="f-year"><Input id="f-year" type="number" min={1} max={8} value={f.year} onChange={set('year')} /></Field>
           </div>
-
-          <div>
-            <label htmlFor="projectType" className="block text-sm font-medium text-gray-300 mb-1">
-              Project Type
-            </label>
-            <select
-              id="projectType"
-              value={filters.projectType}
-              onChange={(e) => setFilters({ ...filters, projectType: e.target.value })}
-              className="block w-full rounded-lg border-gray-700 bg-gray-800/80 text-white shadow-sm focus:border-primary focus:ring-2 focus:ring-primary/50 transition-all duration-300 sm:text-sm"
-            >
-              <option value="all">All Project Types</option>
-              <option value="academic">Academic</option>
-              <option value="personal">Personal</option>
-              <option value="startup">Startup</option>
-              <option value="other">Other</option>
-            </select>
+          <Field label="Bio" id="f-bio" hint="Up to 1000 characters."><Textarea id="f-bio" maxLength={1000} value={f.bio} onChange={set('bio')} /></Field>
+          <Field label="Skills" id="f-skills" hint="Comma separated, e.g. React, Python, Figma"><Input id="f-skills" value={f.skills} onChange={set('skills')} /></Field>
+          <Field label="Availability" id="f-avail"><Input id="f-avail" placeholder="e.g. Weekends, 8 hrs/week" value={f.availability} onChange={set('availability')} /></Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="GitHub URL" id="f-gh"><Input id="f-gh" type="url" placeholder="https://github.com/you" value={f.github_url} onChange={set('github_url')} /></Field>
+            <Field label="LinkedIn URL" id="f-li"><Input id="f-li" type="url" placeholder="https://linkedin.com/in/you" value={f.linkedin_url} onChange={set('linkedin_url')} /></Field>
           </div>
-
-          <div>
-            <label htmlFor="search" className="block text-sm font-medium text-gray-300 mb-1">
-              Search
-            </label>
-            <input
-              type="text"
-              id="search"
-              value={filters.search}
-              onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-              placeholder="Search by title, description, or skills..."
-              className="block w-full rounded-lg border-gray-700 bg-gray-800/80 text-white shadow-sm focus:border-primary focus:ring-2 focus:ring-primary/50 transition-all duration-300 sm:text-sm"
-            />
-          </div>
-        </div>
-
-        {error && (
-          <div className="rounded-lg bg-red-900/50 p-4 border border-red-500/30 mb-8">
-            <div className="text-sm text-red-400">{error}</div>
-          </div>
-        )}
-
-        {loading ? (
-          <div className="text-center py-12">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-primary border-t-transparent"></div>
-            <p className="mt-4 text-gray-400">Loading shoutouts...</p>
-          </div>
-        ) : filteredShoutouts.length > 0 ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredShoutouts.map((shoutout) => (
-              <div
-                key={shoutout._id}
-                className="bg-gray-800/50 overflow-hidden rounded-xl border border-gray-700 hover:border-gray-600 transition-all duration-300 transform hover:scale-[1.02]"
-              >
-                <div className="p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${getUrgencyColor(shoutout.urgency)}`}>
-                      {shoutout.urgency.charAt(0).toUpperCase() + shoutout.urgency.slice(1)}
-                    </span>
-                    <span className="text-sm text-gray-400">
-                      {format(new Date(shoutout.createdAt), 'MMM d, yyyy')}
-                    </span>
-                  </div>
-
-                  <h3 className="text-lg font-semibold text-white mb-2">{shoutout.title}</h3>
-                  <p className="text-gray-400 text-sm mb-4 line-clamp-3">{shoutout.description}</p>
-
-                  <div className="mb-4">
-                    <h4 className="text-sm font-medium text-gray-300 mb-2">Required Skills</h4>
-                    <div className="flex flex-wrap gap-2">
-                      {shoutout.requiredSkills.map((skill, index) => (
-                        <span
-                          key={index}
-                          className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/20 text-primary border border-primary/30"
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-sm text-gray-400 mb-4">
-                    <span>Project: {shoutout.projectType}</span>
-                    <span>Deadline: {format(new Date(shoutout.deadline), 'MMM d, yyyy')}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-400">
-                      Posted by {shoutout.userId && shoutout.userId.name ? shoutout.userId.name : "Unknown"}
-                    </span>
-                    <button
-                      onClick={() => shoutout.userId && shoutout.userId._id && router.push(`/dashboard/profile/${shoutout.userId._id}`)}
-                      className="inline-flex items-center px-3 py-1.5 border border-transparent text-sm font-medium rounded-md text-white bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary focus:ring-offset-gray-900 transition-all duration-300"
-                    >
-                      Contact
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-12">
-            <p className="text-gray-400">No shoutouts found matching your criteria.</p>
-          </div>
-        )}
-      </div>
-    </div>
+          <div className="flex justify-end"><Btn type="submit" loading={busy}>Save profile</Btn></div>
+        </form>
+      </Card>
+    </>
   );
-} 
+}
+
+export default function ProfilePage() {
+  return (
+    <Container className="max-w-3xl">
+      <PageHeader title="My profile" subtitle="This is what other students see." />
+      <Suspense fallback={null}><ProfileForm /></Suspense>
+    </Container>
+  );
+}

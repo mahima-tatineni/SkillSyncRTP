@@ -1,184 +1,133 @@
 'use client';
 
+import { useState } from 'react';
+import toast from 'react-hot-toast';
+import { ExternalLink, Plus, ThumbsUp, Trash2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import { Book, Code, Video, FileText, ExternalLink, Github, Youtube, Globe } from 'lucide-react';
+import { getSupabase } from '@/lib/supabase/client';
+import { useAsync } from '@/lib/useAsync';
+import { escapeFilter, parseSkills } from '@/lib/format';
+import { RESOURCE_CATEGORIES } from '@/lib/constants';
+import Modal from '@/components/Modal';
+import { Badge, Btn, Card, Container, EmptyState, ErrorBanner, Field, Input, PageHeader, Select, SkillTags, Spinner, Textarea } from '@/components/common';
+import { Q } from '@/lib/queries';
 
-export default function Resources() {
+function NewResource({ open, onClose, onCreated }) {
   const { user } = useAuth();
+  const blank = { title: '', url: '', description: '', category: 'article', tags: '' };
+  const [f, setF] = useState(blank);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
 
-  const resources = [
-    {
-      category: 'Tutorials',
-      icon: <Book className="w-6 h-6 text-indigo-400" />,
-      items: [
-        {
-          title: 'Getting Started with Web Development',
-          description: 'Learn the basics of HTML, CSS, and JavaScript',
-          link: 'https://developer.mozilla.org/en-US/docs/Learn',
-          icon: <Globe className="w-4 h-4" />
-        },
-        {
-          title: 'Introduction to React',
-          description: 'Build your first React application',
-          link: 'https://react.dev/learn',
-          icon: <ExternalLink className="w-4 h-4" />
-        },
-        {
-          title: 'Python for Beginners',
-          description: 'Start your programming journey with Python',
-          link: 'https://www.python.org/about/gettingstarted/',
-          icon: <Globe className="w-4 h-4" />
-        }
-      ]
-    },
-    {
-      category: 'Code Examples',
-      icon: <Code className="w-6 h-6 text-indigo-400" />,
-      items: [
-        {
-          title: 'React Components Library',
-          description: 'Reusable components for your projects',
-          link: 'https://github.com/radix-ui/primitives',
-          icon: <Github className="w-4 h-4" />
-        },
-        {
-          title: 'API Integration Examples',
-          description: 'Learn how to integrate various APIs',
-          link: 'https://github.com/public-apis/public-apis',
-          icon: <Github className="w-4 h-4" />
-        },
-        {
-          title: 'Database Queries',
-          description: 'Common database operations and patterns',
-          link: 'https://github.com/mongodb/mongo-csharp-driver',
-          icon: <Github className="w-4 h-4" />
-        }
-      ]
-    },
-    {
-      category: 'Video Courses',
-      icon: <Video className="w-6 h-6 text-indigo-400" />,
-      items: [
-        {
-          title: 'Full Stack Development',
-          description: 'Complete course on MERN stack development',
-          link: 'https://www.youtube.com/watch?v=7CqJlxBYj-M',
-          icon: <Youtube className="w-4 h-4" />
-        },
-        {
-          title: 'Machine Learning Basics',
-          description: 'Introduction to ML concepts and implementation',
-          link: 'https://www.youtube.com/watch?v=KNAWp2S3w94',
-          icon: <Youtube className="w-4 h-4" />
-        },
-        {
-          title: 'DevOps Practices',
-          description: 'Learn CI/CD and deployment strategies',
-          link: 'https://www.youtube.com/watch?v=0yWAtQ6wYNM',
-          icon: <Youtube className="w-4 h-4" />
-        }
-      ]
-    },
-    {
-      category: 'Documentation',
-      icon: <FileText className="w-6 h-6 text-indigo-400" />,
-      items: [
-        {
-          title: 'Next.js Documentation',
-          description: 'Official Next.js documentation and guides',
-          link: 'https://nextjs.org/docs',
-          icon: <ExternalLink className="w-4 h-4" />
-        },
-        {
-          title: 'MongoDB Manual',
-          description: 'Complete MongoDB reference and tutorials',
-          link: 'https://docs.mongodb.com/manual/',
-          icon: <ExternalLink className="w-4 h-4" />
-        },
-        {
-          title: 'TypeScript Handbook',
-          description: 'Learn TypeScript from the official handbook',
-          link: 'https://www.typescriptlang.org/docs/handbook/intro.html',
-          icon: <ExternalLink className="w-4 h-4" />
-        }
-      ]
-    }
-  ];
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true); setError('');
+    const { error } = await getSupabase().from('resources').insert({
+      author_id: user.id, title: f.title.trim(), url: f.url.trim(), description: f.description.trim(),
+      category: f.category, tags: parseSkills(f.tags),
+    });
+    setBusy(false);
+    if (error) return setError(error.code === '23514' ? 'Please check the title and make sure the link starts with http:// or https://' : error.message);
+    toast.success('Resource shared');
+    setF(blank); onClose(); onCreated();
+  };
 
   return (
-    <div className="py-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-12">
-          <h1 className="text-4xl font-bold text-white">Learning Resources</h1>
-          <p className="mt-2 text-gray-400">
-            Curated resources to help you learn and grow as a developer
-          </p>
+    <Modal open={open} onClose={onClose} title="Share a resource">
+      <form onSubmit={submit} className="space-y-4">
+        <ErrorBanner message={error} />
+        <Field label="Title" id="r-title"><Input id="r-title" required minLength={3} maxLength={120} value={f.title} onChange={set('title')} /></Field>
+        <Field label="Link" id="r-url"><Input id="r-url" type="url" required placeholder="https://…" value={f.url} onChange={set('url')} /></Field>
+        <Field label="Why is it useful?" id="r-desc"><Textarea id="r-desc" rows={3} maxLength={1000} value={f.description} onChange={set('description')} /></Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Type" id="r-cat"><Select id="r-cat" value={f.category} onChange={set('category')}>{RESOURCE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</Select></Field>
+          <Field label="Tags" id="r-tags" hint="Comma separated"><Input id="r-tags" value={f.tags} onChange={set('tags')} /></Field>
         </div>
-
-        <div className="grid gap-8 md:grid-cols-2">
-          {resources.map((section, index) => (
-            <div
-              key={index}
-              className="bg-gray-800/50 rounded-xl p-6 border border-gray-700"
-            >
-              <div className="flex items-center mb-4">
-                {section.icon}
-                <h2 className="text-xl font-semibold text-white ml-2">
-                  {section.category}
-                </h2>
-              </div>
-              <div className="space-y-4">
-                {section.items.map((item, itemIndex) => (
-                  <a
-                    key={itemIndex}
-                    href={item.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block p-4 bg-gray-900/50 rounded-lg border border-gray-700 hover:border-gray-600 transition-colors"
-                  >
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <h3 className="text-white font-medium">{item.title}</h3>
-                        <p className="text-gray-400 text-sm mt-1">
-                          {item.description}
-                        </p>
-                      </div>
-                      <div className="text-gray-400 hover:text-white transition-colors">
-                        {item.icon}
-                      </div>
-                    </div>
-                  </a>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {!user && (
-          <div className="mt-12 text-center">
-            <p className="text-gray-400 mb-4">
-              Sign in to access additional resources and track your progress
-            </p>
-            <div className="flex gap-4 justify-center">
-              <Button
-                asChild
-                className="bg-indigo-600 hover:bg-indigo-700 text-white"
-              >
-                <Link href="/login">Sign In</Link>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                className="border-gray-600 text-white hover:bg-gray-700"
-              >
-                <Link href="/signup">Create Account</Link>
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+        <div className="flex justify-end gap-2"><Btn type="button" variant="ghost" onClick={onClose}>Cancel</Btn><Btn type="submit" loading={busy}>Share</Btn></div>
+      </form>
+    </Modal>
   );
-} 
+}
+
+export default function ResourcesPage() {
+  const { user } = useAuth();
+  const supabase = getSupabase();
+  const [q, setQ] = useState('');
+  const [category, setCategory] = useState('');
+  const [showNew, setShowNew] = useState(false);
+
+  const { data, error, loading, reload } = useAsync(async () => {
+    let query = supabase.from('resources').select(Q.resourceList);
+    const term = escapeFilter(q);
+    if (term) query = query.or(`title.ilike.%${term}%,description.ilike.%${term}%`);
+    if (category) query = query.eq('category', category);
+    const [res, mine] = await Promise.all([
+      query,
+      supabase.from('resource_votes').select('resource_id').eq('user_id', user.id),
+    ]);
+    if (res.error) throw res.error;
+    const voted = new Set((mine.data ?? []).map((v) => v.resource_id));
+    return res.data
+      .map((r) => ({ ...r, voteCount: r.votes?.[0]?.count ?? 0, voted: voted.has(r.id) }))
+      .sort((a, b) => b.voteCount - a.voteCount || new Date(b.created_at) - new Date(a.created_at));
+  }, [q, category, user.id]);
+
+  const vote = async (r) => {
+    const { error } = await supabase.rpc('toggle_resource_vote', { p_resource: r.id });
+    if (error) toast.error(error.message); else reload();
+  };
+  const remove = async (r) => {
+    if (!confirm('Delete this resource?')) return;
+    const { error } = await supabase.from('resources').delete().eq('id', r.id);
+    if (error) toast.error(error.message); else { toast.success('Deleted'); reload(); }
+  };
+
+  return (
+    <Container className="max-w-4xl">
+      <PageHeader title="Resources" subtitle="Courses, articles and tools recommended by students."
+        action={<Btn onClick={() => setShowNew(true)}><Plus className="h-4 w-4" /> Share a resource</Btn>} />
+      <div className="mb-6 flex flex-wrap gap-3">
+        <Input aria-label="Search resources" className="min-w-60 flex-1" placeholder="Search resources…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Select aria-label="Filter by type" className="w-auto capitalize" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">All types</option>
+          {RESOURCE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </Select>
+      </div>
+      <ErrorBanner message={error} />
+      {loading && !data ? <Spinner /> : (data ?? []).length === 0 ? (
+        <EmptyState title="No resources found" action={<Btn onClick={() => setShowNew(true)}>Share the first one</Btn>} />
+      ) : (
+        <ul className="space-y-4">
+          {data.map((r) => (
+            <li key={r.id}>
+              <Card className="flex gap-4">
+                <button onClick={() => vote(r)} aria-pressed={r.voted} aria-label={`${r.voted ? 'Remove upvote from' : 'Upvote'} ${r.title}`}
+                  className={`flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-xl border text-sm ${r.voted ? 'border-indigo-400 bg-indigo-500/20 text-indigo-200' : 'border-gray-600 text-gray-300 hover:bg-gray-800'}`}>
+                  <ThumbsUp className="h-4 w-4" /><span className="mt-1 font-semibold">{r.voteCount}</span>
+                </button>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold hover:underline">
+                      {r.title} <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                    <Badge className="border-gray-600 capitalize text-gray-300">{r.category}</Badge>
+                  </div>
+                  {r.description && <p className="mt-1 text-sm text-gray-300">{r.description}</p>}
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <SkillTags skills={r.tags} />
+                    <span className="text-xs text-gray-500">shared by {r.author.id === user.id ? 'you' : r.author.name}</span>
+                  </div>
+                </div>
+                {r.author_id === user.id && (
+                  <button onClick={() => remove(r)} aria-label="Delete resource" className="self-start rounded-lg p-2 text-gray-400 hover:bg-gray-800 hover:text-red-300"><Trash2 className="h-4 w-4" /></button>
+                )}
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+      <NewResource open={showNew} onClose={() => setShowNew(false)} onCreated={reload} />
+    </Container>
+  );
+}

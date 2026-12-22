@@ -1,174 +1,96 @@
 'use client';
 
-import React from "react";
-import Link from "next/link";
-import { Menu, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Menu, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
+import NotificationBell from '@/components/NotificationBell';
 
-const menuItems = [
-  { name: "Home", href: "/" },
-  { name: "Find Students", href: "/users" },
-  { name: "Projects", href: "/projects" },
-  { name: "Resources", href: "/resources" },
-  { name: "Skill Shoutouts", href: "/profile" },
-  { name: "Dashboard", href: "/dashboard" },
-  { name: "About", href: "/about" },
-  { name: "Help", href: "/help" },
+const memberLinks = [
+  { name: 'Dashboard', href: '/dashboard' },
+  { name: 'Projects', href: '/projects' },
+  { name: 'People', href: '/people' },
+  { name: 'Shoutouts', href: '/shoutouts' },
+  { name: 'Resources', href: '/resources' },
+  { name: 'Requests', href: '/requests' },
+];
+const publicLinks = [
+  { name: 'Home', href: '/' },
+  { name: 'About', href: '/about' },
+  { name: 'Help', href: '/help' },
 ];
 
-const userMenuItems = [];
-
-const Logo = ({ className }) => {
-  return (
-    <div className={cn("font-semibold text-xl flex items-center", className)}>
-      <span className="bg-gradient-to-r from-[#9B99FE] to-[#2BC8B7] bg-clip-text text-transparent mr-1">
-        Skill
-      </span>
-      <span>Sync</span>
-    </div>
-  );
-};
+export const Logo = () => (
+  <span className="flex items-center text-xl font-semibold">
+    <span className="mr-1 bg-gradient-to-r from-[#9B99FE] to-[#2BC8B7] bg-clip-text text-transparent">Skill</span>
+    <span>Sync</span>
+  </span>
+);
 
 export default function Navbar() {
-  const [menuState, setMenuState] = React.useState(false);
-  const [isScrolled, setIsScrolled] = React.useState(false);
-  const { user, logout } = useAuth();
+  const { user, profile, loading, signOut } = useAuth();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const links = user ? memberLinks : publicLinks;
 
-  React.useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 50);
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  const linkCls = (href) =>
+    cn('rounded-lg px-3 py-2 text-sm transition-colors',
+      pathname === href || (href !== '/' && pathname.startsWith(href))
+        ? 'bg-gray-800 text-white' : 'text-gray-300 hover:bg-gray-800 hover:text-white');
 
   return (
-    <nav
-      data-state={menuState && "active"}
-      className="fixed z-20 w-full px-2 group"
-    >
-      <div
-        className={cn(
-          "mx-auto mt-2 max-w-6xl px-6 transition-all duration-300 lg:px-12",
-          isScrolled &&
-            "bg-background/50 max-w-4xl rounded-2xl border backdrop-blur-lg lg:px-5"
-        )}
-      >
-        <div className="relative flex flex-wrap items-center justify-between gap-6 py-3 lg:gap-0 lg:py-4">
-          <div className="flex w-full justify-between lg:w-auto">
-            <Link
-              href="/"
-              aria-label="home"
-              className={cn(
-                "flex items-center space-x-2",
-                isScrolled && "lg:hidden"
-              )}
-            >
-              <Logo />
-            </Link>
+    <nav className="fixed inset-x-0 top-0 z-30 border-b border-gray-800 bg-gray-900/80 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <Link href={user ? '/dashboard' : '/'} aria-label="SkillSync home"><Logo /></Link>
 
-            <button
-              onClick={() => setMenuState(!menuState)}
-              aria-label={menuState == true ? "Close Menu" : "Open Menu"}
-              className="relative z-20 -m-2.5 -mr-4 block cursor-pointer p-2.5 lg:hidden"
-            >
-              <Menu className="in-data-[state=active]:rotate-180 group-data-[state=active]:scale-0 group-data-[state=active]:opacity-0 m-auto size-6 duration-200" />
-              <X className="group-data-[state=active]:rotate-0 group-data-[state=active]:scale-100 group-data-[state=active]:opacity-100 absolute inset-0 m-auto size-6 -rotate-180 scale-0 opacity-0 duration-200" />
-            </button>
-          </div>
+        <div className="hidden items-center gap-1 lg:flex">
+          {links.map((l) => <Link key={l.href} href={l.href} className={linkCls(l.href)}>{l.name}</Link>)}
+        </div>
 
-          <div className="absolute inset-0 m-auto hidden size-fit lg:block">
-            <ul className="flex gap-8 text-sm">
-              {menuItems.map((item, index) => (
-                <li key={index} className={cn(isScrolled && item.name === "Home" && "lg:hidden")}>
-                  <Link
-                    href={item.href}
-                    className="text-muted-foreground hover:text-accent-foreground block duration-150"
-                  >
-                    <span>{item.name}</span>
-                  </Link>
-                </li>
-              ))}
-              {user && userMenuItems.map((item, index) => (
-                <li key={`user-${index}`}>
-                  <Link
-                    href={item.href}
-                    className="text-muted-foreground hover:text-accent-foreground block duration-150"
-                  >
-                    <span>{item.name}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <div className="hidden items-center gap-2 lg:flex">
+          {loading ? null : user ? (
+            <>
+              <NotificationBell />
+              <Link href="/profile" className="rounded-lg px-3 py-2 text-sm text-gray-200 hover:bg-gray-800">
+                {profile?.name?.split(' ')[0] || 'Profile'}
+              </Link>
+              <button onClick={signOut} className="rounded-lg border border-gray-600 px-3 py-2 text-sm text-gray-200 hover:bg-gray-800">Log out</button>
+            </>
+          ) : (
+            <>
+              <Link href="/login" className="rounded-lg px-3 py-2 text-sm text-gray-200 hover:bg-gray-800">Log in</Link>
+              <Link href="/signup" className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-400">Sign up</Link>
+            </>
+          )}
+        </div>
 
-          <div className="bg-background group-data-[state=active]:block lg:group-data-[state=active]:flex mb-6 hidden w-full flex-wrap items-center justify-end space-y-8 rounded-3xl border p-6 shadow-2xl shadow-zinc-300/20 md:flex-nowrap lg:m-0 lg:flex lg:w-fit lg:gap-6 lg:space-y-0 lg:border-transparent lg:bg-transparent lg:p-0 lg:shadow-none dark:shadow-none dark:lg:bg-transparent">
-            <div className="lg:hidden">
-              <ul className="space-y-6 text-base">
-                {menuItems.map((item, index) => (
-                  <li key={index}>
-                    <Link
-                      href={item.href}
-                      className="text-muted-foreground hover:text-accent-foreground block duration-150"
-                    >
-                      <span>{item.name}</span>
-                    </Link>
-                  </li>
-                ))}
-                {user && userMenuItems.map((item, index) => (
-                  <li key={`user-mobile-${index}`}>
-                    <Link
-                      href={item.href}
-                      className="text-muted-foreground hover:text-accent-foreground block duration-150"
-                    >
-                      <span>{item.name}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="flex w-full flex-col space-y-3 sm:flex-row sm:gap-3 sm:space-y-0 md:w-fit">
-              {user ? (
-                <Button
-                  onClick={logout}
-                  size="sm"
-                  className={cn(
-                    "bg-white/10 hover:bg-white/20 text-white border-white/20",
-                    isScrolled && "lg:hidden"
-                  )}
-                >
-                  <span>Sign Out</span>
-                </Button>
-              ) : (
-                <div className="flex gap-3">
-                  <Button
-                    asChild
-                    size="sm"
-                    className={cn(
-                      "bg-white/10 hover:bg-white/20 text-white border-white/20",
-                      isScrolled && "lg:hidden"
-                    )}
-                  >
-                    <Link href="/login" />
-                  </Button>
-                  <Button
-                    asChild
-                    size="sm"
-                    className={cn(
-                      "bg-white/10 hover:bg-white/20 text-white border-white/20",
-                      isScrolled && "lg:hidden"
-                    )}
-                  >
-                    <Link href="/signup" />
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
+        <div className="flex items-center gap-1 lg:hidden">
+          {user && <NotificationBell />}
+          <button onClick={() => setOpen((o) => !o)} aria-label="Toggle menu" aria-expanded={open}
+            className="rounded-lg p-2 text-gray-200 hover:bg-gray-800">
+            {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </button>
         </div>
       </div>
+
+      {open && (
+        <div className="space-y-1 border-t border-gray-800 bg-gray-900 px-4 py-3 lg:hidden" onClick={() => setOpen(false)}>
+          {links.map((l) => <Link key={l.href} href={l.href} className={cn('block', linkCls(l.href))}>{l.name}</Link>)}
+          {user ? (
+            <>
+              <Link href="/profile" className={cn('block', linkCls('/profile'))}>My profile</Link>
+              <button onClick={signOut} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800">Log out</button>
+            </>
+          ) : (
+            <>
+              <Link href="/login" className={cn('block', linkCls('/login'))}>Log in</Link>
+              <Link href="/signup" className={cn('block', linkCls('/signup'))}>Sign up</Link>
+            </>
+          )}
+        </div>
+      )}
     </nav>
   );
-} 
+}

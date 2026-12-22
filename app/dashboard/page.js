@@ -1,182 +1,123 @@
 'use client';
 
-import { useAuth } from '@/context/AuthContext';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { ArrowRight, FolderKanban, Inbox, Megaphone } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { getSupabase } from '@/lib/supabase/client';
+import { useAsync } from '@/lib/useAsync';
+import { skillMatch, timeAgo } from '@/lib/format';
+import { PROJECT_STATUS } from '@/lib/constants';
+import ProjectCard from '@/components/ProjectCard';
+import { Badge, Card, Container, EmptyState, ErrorBanner, LinkBtn, SkillTags, Spinner } from '@/components/common';
+import { Q } from '@/lib/queries';
+
+const Stat = ({ icon: Icon, label, value, href }) => (
+  <Link href={href} className="focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 rounded-2xl">
+    <Card className="flex items-center gap-4 transition-colors hover:border-indigo-400/60">
+      <span className="rounded-xl bg-indigo-500/15 p-3 text-indigo-300"><Icon className="h-6 w-6" /></span>
+      <div><p className="text-2xl font-bold">{value}</p><p className="text-sm text-gray-400">{label}</p></div>
+    </Card>
+  </Link>
+);
 
 export default function Dashboard() {
-  const { user } = useAuth();
-  const router = useRouter();
-  const [collabRequests, setCollabRequests] = useState([]);
-  const [sentRequests, setSentRequests] = useState([]);
+  const { user, profile } = useAuth();
+  const mySkills = profile?.skills ?? [];
 
-  useEffect(() => {
-    // Fetch collaboration requests
-    const fetchRequests = async () => {
-      try {
-        const response = await fetch(`/api/collab-requests/${user.id}`);
-        const data = await response.json();
-        setCollabRequests(data.received || []);
-        setSentRequests(data.sent || []);
-      } catch (error) {
-        console.error('Error fetching requests:', error);
-      }
-    };
+  const { data, error, loading } = useAsync(async () => {
+    const sb = getSupabase();
+    const [mine, open, incoming, shoutouts] = await Promise.all([
+      sb.from('project_members').select(Q.myProjects).eq('user_id', user.id),
+      sb.from('projects').select(Q.projectList).in('status', ['recruiting', 'planning']).order('created_at', { ascending: false }).limit(30),
+      sb.from('requests').select(Q.requestInbox).eq('to_id', user.id).eq('status', 'pending').order('created_at', { ascending: false }),
+      sb.from('shoutouts').select('id,title,skills,urgency,author_id').eq('status', 'active').neq('author_id', user.id).order('created_at', { ascending: false }).limit(30),
+    ]);
+    for (const r of [mine, open, incoming, shoutouts]) if (r.error) throw r.error;
+    const myIds = new Set(mine.data.map((m) => m.project.id));
+    const recommended = open.data.filter((p) => !myIds.has(p.id))
+      .map((p) => ({ p, m: skillMatch(mySkills, p.skills) })).sort((a, b) => b.m - a.m).slice(0, 3).map((x) => x.p);
+    const matching = shoutouts.data.filter((s) => skillMatch(mySkills, s.skills) > 0).slice(0, 4);
+    return { mine: mine.data, recommended, incoming: incoming.data, matching, shoutoutCount: shoutouts.data.length };
+  }, [user.id, profile?.skills?.join('|')]);
 
-    if (user) {
-      fetchRequests();
-    }
-  }, [user]);
-
-  if (!user) {
-    router.push('/login');
-    return null;
-  }
+  if (loading && !data) return <Container><Spinner /></Container>;
 
   return (
-    <div className="py-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center">
-          <h1 className="text-3xl font-bold text-white sm:text-4xl">
-            Welcome back, {user.name}!
-          </h1>
-          <p className="mt-3 text-xl text-gray-400 sm:mt-4">
-            Manage your profile and connect with other students
-          </p>
+    <Container>
+      <h1 className="text-3xl font-bold">Hi, {profile?.name?.split(' ')[0] ?? 'there'} 👋</h1>
+      <p className="mt-1 text-gray-400">Here is what is happening on SkillSync.</p>
+      <div className="mt-6"><ErrorBanner message={error} /></div>
+
+      {profile && mySkills.length === 0 && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+          Add your skills to get personalised project and shoutout matches.
+          <LinkBtn href="/profile" variant="secondary">Complete profile</LinkBtn>
         </div>
+      )}
 
-        <div className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-          {/* Profile Card */}
-          <div className="bg-gray-800 overflow-hidden shadow rounded-lg border border-gray-700 hover:border-gray-600 transition-colors duration-200">
-            <div className="px-4 py-5 sm:p-6">
-              <h3 className="text-lg font-medium text-white">Your Profile</h3>
-              <p className="mt-1 text-sm text-gray-400">
-                Update your skills, education, and bio
-              </p>
-              <div className="mt-4">
-                <Link
-                  href={`/dashboard/profile/${user.id}`}
-                  className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 focus:ring-offset-gray-900"
-                >
-                  Edit Profile
-                </Link>
-              </div>
-            </div>
+      {data && (
+        <>
+          <div className="mt-8 grid gap-4 sm:grid-cols-3">
+            <Stat icon={FolderKanban} label="My projects" value={data.mine.length} href="/projects" />
+            <Stat icon={Inbox} label="Pending requests" value={data.incoming.length} href="/requests" />
+            <Stat icon={Megaphone} label="Open shoutouts" value={data.shoutoutCount} href="/shoutouts" />
           </div>
 
-          {/* Find Students Card */}
-          <div className="bg-gray-800 overflow-hidden shadow rounded-lg border border-gray-700 hover:border-gray-600 transition-colors duration-200">
-            <div className="px-4 py-5 sm:p-6">
-              <h3 className="text-lg font-medium text-white">Find Students</h3>
-              <p className="mt-1 text-sm text-gray-400">
-                Discover and connect with other students
-              </p>
-              <div className="mt-4">
-                <Link
-                  href="/users"
-                  className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 focus:ring-offset-gray-900"
-                >
-                  Browse Students
-                </Link>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Stats Card */}
-          <div className="bg-gray-800 overflow-hidden shadow rounded-lg border border-gray-700 hover:border-gray-600 transition-colors duration-200">
-            <div className="px-4 py-5 sm:p-6">
-              <h3 className="text-lg font-medium text-white">Your Stats</h3>
-              <dl className="mt-4 grid grid-cols-1 gap-4">
-                <div className="bg-gray-700/50 px-4 py-3 rounded-md border border-gray-600">
-                  <dt className="text-sm font-medium text-gray-300">Skills</dt>
-                  <dd className="mt-1 text-2xl font-semibold text-white">
-                    {user.skills?.length || 0}
-                  </dd>
+          <div className="mt-10 grid gap-8 lg:grid-cols-3">
+            <section className="lg:col-span-2">
+              <h2 className="mb-4 text-xl font-semibold">My projects</h2>
+              {data.mine.length === 0 ? (
+                <EmptyState title="You are not on any project yet" action={<LinkBtn href="/projects">Browse projects</LinkBtn>} />
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {data.mine.map((m) => <ProjectCard key={m.project.id} project={m.project} mySkills={mySkills} />)}
                 </div>
-                <div className="bg-gray-700/50 px-4 py-3 rounded-md border border-gray-600">
-                  <dt className="text-sm font-medium text-gray-300">Education</dt>
-                  <dd className="mt-1 text-2xl font-semibold text-white">
-                    {user.education?.length || 0}
-                  </dd>
+              )}
+
+              <div className="mb-4 mt-10 flex items-center justify-between">
+                <h2 className="text-xl font-semibold">Recommended for you</h2>
+                <Link href="/projects" className="inline-flex items-center gap-1 text-sm text-indigo-300 hover:underline">All projects <ArrowRight className="h-4 w-4" /></Link>
+              </div>
+              {data.recommended.length === 0 ? <p className="text-sm text-gray-400">No open projects right now.</p> : (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {data.recommended.map((p) => <ProjectCard key={p.id} project={p} mySkills={mySkills} />)}
                 </div>
-              </dl>
-            </div>
-          </div>
-        </div>
+              )}
+            </section>
 
-        {/* Collaboration Requests Section */}
-        <div className="mt-12 grid gap-8 sm:grid-cols-2">
-          {/* Received Requests */}
-          <div className="bg-gray-800 overflow-hidden shadow rounded-lg border border-gray-700">
-            <div className="px-4 py-5 sm:p-6">
-              <h3 className="text-lg font-medium text-white">Collaboration Requests</h3>
-              <p className="mt-1 text-sm text-gray-400">
-                Review requests from other students
-              </p>
-              <div className="mt-4 space-y-4">
-                {collabRequests.length > 0 ? (
-                  collabRequests.map((request) => (
-                    <div key={request._id} className="bg-gray-700/50 p-4 rounded-md border border-gray-600">
-                      <p className="text-white font-medium">{request.fromName}</p>
-                      <p className="text-gray-300 text-sm mt-1">{request.message}</p>
-                      <div className="mt-3 flex gap-2">
-                        <Link
-                          href={`/dashboard/profile/${request.fromId}`}
-                          className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700"
-                        >
-                          View Profile
-                        </Link>
-                        <button
-                          onClick={() => handleRequestResponse(request._id, 'accept')}
-                          className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-green-600 hover:bg-green-700"
-                        >
-                          Accept
-                        </button>
-                        <button
-                          onClick={() => handleRequestResponse(request._id, 'reject')}
-                          className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-red-600 hover:bg-red-700"
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-gray-400 text-sm">No pending requests</p>
+            <aside className="space-y-8">
+              <section>
+                <h2 className="mb-4 text-xl font-semibold">Needs your reply</h2>
+                {data.incoming.length === 0 ? <p className="text-sm text-gray-400">Nothing waiting. 🎉</p> : (
+                  <ul className="space-y-3">
+                    {data.incoming.slice(0, 4).map((r) => (
+                      <li key={r.id}>
+                        <Link href="/requests"><Card className="p-4 text-sm transition-colors hover:border-indigo-400/60">
+                          <p><strong>{r.from.name}</strong> {r.type === 'join' ? <>wants to join <em>{r.project?.title}</em></> : 'wants to collaborate'}</p>
+                          <p className="mt-1 text-xs text-gray-500">{timeAgo(r.created_at)}</p>
+                        </Card></Link>
+                      </li>
+                    ))}
+                  </ul>
                 )}
-              </div>
-            </div>
-          </div>
-
-          {/* Sent Requests */}
-          <div className="bg-gray-800 overflow-hidden shadow rounded-lg border border-gray-700">
-            <div className="px-4 py-5 sm:p-6">
-              <h3 className="text-lg font-medium text-white">Sent Requests</h3>
-              <p className="mt-1 text-sm text-gray-400">
-                Track your sent collaboration requests
-              </p>
-              <div className="mt-4 space-y-4">
-                {sentRequests.length > 0 ? (
-                  sentRequests.map((request) => (
-                    <div key={request._id} className="bg-gray-700/50 p-4 rounded-md border border-gray-600">
-                      <p className="text-white font-medium">{request.toName}</p>
-                      <p className="text-gray-300 text-sm mt-1">{request.message}</p>
-                      <p className="text-gray-400 text-xs mt-2">
-                        Status: <span className={`font-medium ${request.status === 'pending' ? 'text-yellow-400' : request.status === 'accepted' ? 'text-green-400' : 'text-red-400'}`}>
-                          {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
-                        </span>
-                      </p>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-gray-400 text-sm">No sent requests</p>
+              </section>
+              <section>
+                <h2 className="mb-4 text-xl font-semibold">Shoutouts for your skills</h2>
+                {data.matching.length === 0 ? <p className="text-sm text-gray-400">No matching shoutouts at the moment.</p> : (
+                  <ul className="space-y-3">
+                    {data.matching.map((s) => (
+                      <li key={s.id}><Link href="/shoutouts"><Card className="p-4 text-sm transition-colors hover:border-indigo-400/60">
+                        <p className="font-medium">{s.title}</p>
+                        <div className="mt-2"><SkillTags skills={s.skills} highlight={mySkills} max={4} /></div>
+                      </Card></Link></li>
+                    ))}
+                  </ul>
                 )}
-              </div>
-            </div>
+              </section>
+            </aside>
           </div>
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+    </Container>
   );
-} 
+}
