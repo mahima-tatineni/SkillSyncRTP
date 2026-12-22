@@ -1,12 +1,16 @@
 {
-  "name": "mahima1",
+  "name": "skillsync",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "vitest run tests/unit.test.mjs",
+    "test:db": "bash supabase/tests/run_db_tests.sh",
+    "test:api": "bash tests/run_api_tests.sh",
+    "test:e2e": "bash tests/run_e2e.sh"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

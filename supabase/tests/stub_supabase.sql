@@ -20,8 +20,14 @@ create table auth.identities (
   provider_id text, provider text, identity_data jsonb,
   last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz
 );
-create function auth.uid() returns uuid language sql stable as
-$$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+-- Same logic as Supabase's auth.uid(): read the JWT claims JSON set by PostgREST
+-- (legacy per-claim setting kept as fallback for the plain-psql RLS test).
+create function auth.uid() returns uuid language sql stable as $$
+  select coalesce(
+    nullif(current_setting('request.jwt.claim.sub', true), ''),
+    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')
+  )::uuid
+$$;
 grant usage on schema public, auth to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant all on functions to anon, authenticated;

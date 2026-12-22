@@ -9,6 +9,7 @@ import { skillMatch, timeAgo } from '@/lib/format';
 import { PROJECT_STATUS } from '@/lib/constants';
 import ProjectCard from '@/components/ProjectCard';
 import { Badge, Card, Container, EmptyState, ErrorBanner, LinkBtn, SkillTags, Spinner } from '@/components/common';
+import { Q } from '@/lib/queries';
 
 const Stat = ({ icon: Icon, label, value, href }) => (
   <Link href={href} className="focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 rounded-2xl">
@@ -26,9 +27,9 @@ export default function Dashboard() {
   const { data, error, loading } = useAsync(async () => {
     const sb = getSupabase();
     const [mine, open, incoming, shoutouts] = await Promise.all([
-      sb.from('project_members').select('role, project:projects(id,title,status,skills,max_members, lead:profiles!projects_lead_id_fkey(id,name), project_members(count))').eq('user_id', user.id),
-      sb.from('projects').select('*, lead:profiles!projects_lead_id_fkey(id,name), project_members(count)').in('status', ['recruiting', 'planning']).order('created_at', { ascending: false }).limit(30),
-      sb.from('requests').select('id, type, message, created_at, from:profiles!requests_from_id_fkey(id,name), project:projects(id,title)').eq('to_id', user.id).eq('status', 'pending').order('created_at', { ascending: false }),
+      sb.from('project_members').select(Q.myProjects).eq('user_id', user.id),
+      sb.from('projects').select(Q.projectList).in('status', ['recruiting', 'planning']).order('created_at', { ascending: false }).limit(30),
+      sb.from('requests').select(Q.requestInbox).eq('to_id', user.id).eq('status', 'pending').order('created_at', { ascending: false }),
       sb.from('shoutouts').select('id,title,skills,urgency,author_id').eq('status', 'active').neq('author_id', user.id).order('created_at', { ascending: false }).limit(30),
     ]);
     for (const r of [mine, open, incoming, shoutouts]) if (r.error) throw r.error;

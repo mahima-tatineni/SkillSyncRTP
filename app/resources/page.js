@@ -10,6 +10,7 @@ import { escapeFilter, parseSkills } from '@/lib/format';
 import { RESOURCE_CATEGORIES } from '@/lib/constants';
 import Modal from '@/components/Modal';
 import { Badge, Btn, Card, Container, EmptyState, ErrorBanner, Field, Input, PageHeader, Select, SkillTags, Spinner, Textarea } from '@/components/common';
+import { Q } from '@/lib/queries';
 
 function NewResource({ open, onClose, onCreated }) {
   const { user } = useAuth();
@@ -57,7 +58,7 @@ export default function ResourcesPage() {
   const [showNew, setShowNew] = useState(false);
 
   const { data, error, loading, reload } = useAsync(async () => {
-    let query = supabase.from('resources').select('*, author:profiles(id,name), votes:resource_votes(count)');
+    let query = supabase.from('resources').select(Q.resourceList);
     const term = escapeFilter(q);
     if (term) query = query.or(`title.ilike.%${term}%,description.ilike.%${term}%`);
     if (category) query = query.eq('category', category);

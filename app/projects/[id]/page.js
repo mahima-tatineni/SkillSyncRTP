@@ -13,6 +13,7 @@ import { formatDate } from '@/lib/format';
 import ProjectForm from '@/components/ProjectForm';
 import RequestModal from '@/components/RequestModal';
 import { Avatar, Badge, Btn, Card, Container, EmptyState, ErrorBanner, SkillTags, Spinner } from '@/components/common';
+import { Q } from '@/lib/queries';
 
 export default function ProjectDetail({ params }) {
   const { id } = use(params);
@@ -26,7 +27,7 @@ export default function ProjectDetail({ params }) {
   const { data, error, loading, reload } = useAsync(async () => {
     const [p, pending, incoming] = await Promise.all([
       supabase.from('projects')
-        .select('*, lead:profiles!projects_lead_id_fkey(id,name), project_members(role, joined_at, user:profiles(id,name,skills))')
+        .select(Q.projectDetail)
         .eq('id', id).maybeSingle(),
       supabase.from('requests').select('id').eq('project_id', id).eq('type', 'join').eq('status', 'pending').eq('from_id', user.id),
       supabase.from('requests').select('id', { count: 'exact', head: true }).eq('project_id', id).eq('status', 'pending').eq('to_id', user.id),

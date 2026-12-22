@@ -10,6 +10,7 @@ import { useAsync } from '@/lib/useAsync';
 import { PROJECT_STATUS } from '@/lib/constants';
 import RequestModal from '@/components/RequestModal';
 import { Avatar, Badge, Btn, Card, Container, EmptyState, ErrorBanner, SkillTags, Spinner } from '@/components/common';
+import { Q } from '@/lib/queries';
 
 export default function PersonPage({ params }) {
   const { id } = use(params);
@@ -23,7 +24,7 @@ export default function PersonPage({ params }) {
     const sb = getSupabase();
     const [p, projects, shoutouts] = await Promise.all([
       sb.from('profiles').select('*').eq('id', id).maybeSingle(),
-      sb.from('project_members').select('role, project:projects(id,title,status)').eq('user_id', id),
+      sb.from('project_members').select(Q.personProjects).eq('user_id', id),
       sb.from('shoutouts').select('id,title').eq('author_id', id).eq('status', 'active').order('created_at', { ascending: false }).limit(5),
     ]);
     if (p.error) throw p.error;

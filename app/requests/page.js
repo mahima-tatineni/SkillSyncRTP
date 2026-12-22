@@ -9,6 +9,7 @@ import { getSupabase } from '@/lib/supabase/client';
 import { useAsync } from '@/lib/useAsync';
 import { timeAgo } from '@/lib/format';
 import { Avatar, Badge, Btn, Card, Container, EmptyState, ErrorBanner, PageHeader, Spinner } from '@/components/common';
+import { Q } from '@/lib/queries';
 
 const STATUS_CLS = {
   pending: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
@@ -25,7 +26,7 @@ export default function RequestsPage() {
 
   const { data, error, loading, reload } = useAsync(async () => {
     const { data, error } = await supabase.from('requests')
-      .select('*, from:profiles!requests_from_id_fkey(id,name), to:profiles!requests_to_id_fkey(id,name), project:projects(id,title)')
+      .select(Q.requestList)
       .order('created_at', { ascending: false });
     if (error) throw error;
     return data;

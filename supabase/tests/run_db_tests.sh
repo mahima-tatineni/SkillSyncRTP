@@ -7,9 +7,9 @@ PGBIN=$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1 || true)
 [ -n "$PGBIN" ] && export PATH="$PGBIN:$PATH"
 command -v initdb >/dev/null || { echo "PostgreSQL server binaries not found"; exit 1; }
 DIR=$(mktemp -d); PORT=${PGTEST_PORT:-54329}
-cleanup() { pg_ctl -D "$DIR/data" stop -m immediate >/dev/null 2>&1 || true; rm -rf "$DIR"; }
-trap cleanup EXIT
 if [ "$(id -u)" = 0 ]; then chown -R postgres "$DIR"; RUN="runuser -u postgres --"; else RUN=""; fi
+cleanup() { set +e; $RUN pg_ctl -D "$DIR/data" stop -m immediate >/dev/null 2>&1; rm -rf "$DIR"; true; }
+trap cleanup EXIT
 $RUN initdb -D "$DIR/data" -A trust >/dev/null
 $RUN pg_ctl -D "$DIR/data" -o "-p $PORT -k $DIR" -l "$DIR/log" -w start >/dev/null
 PSQL="psql -h $DIR -p $PORT -U postgres -v ON_ERROR_STOP=1 -q -t -A -d postgres"

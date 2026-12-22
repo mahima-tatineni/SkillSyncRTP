@@ -12,6 +12,7 @@ import { SHOUTOUT_CATEGORIES, URGENCY } from '@/lib/constants';
 import RequestModal from '@/components/RequestModal';
 import Modal from '@/components/Modal';
 import { Badge, Btn, Card, Container, EmptyState, ErrorBanner, Field, Input, PageHeader, Select, SkillTags, Spinner, Textarea } from '@/components/common';
+import { Q } from '@/lib/queries';
 
 function NewShoutout({ open, onClose, onCreated }) {
   const { user } = useAuth();
@@ -61,7 +62,7 @@ export default function ShoutoutsPage() {
 
   const { data, error, loading, reload } = useAsync(async () => {
     const { data, error } = await supabase.from('shoutouts')
-      .select('*, author:profiles(id,name)').order('created_at', { ascending: false });
+      .select(Q.shoutoutList).order('created_at', { ascending: false });
     if (error) throw error;
     return data;
   }, []);

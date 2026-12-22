@@ -9,6 +9,7 @@ import { useAsync } from '@/lib/useAsync';
 import { escapeFilter, parseSkills, skillMatch } from '@/lib/format';
 import RequestModal from '@/components/RequestModal';
 import { Avatar, Btn, Card, Container, EmptyState, ErrorBanner, Input, PageHeader, SkillTags, Spinner } from '@/components/common';
+import { Q } from '@/lib/queries';
 
 export default function PeoplePage() {
   const { user, profile } = useAuth();
@@ -18,7 +19,7 @@ export default function PeoplePage() {
   const wanted = parseSkills(skills);
 
   const { data, error, loading } = useAsync(async () => {
-    let query = getSupabase().from('profiles').select('id,name,bio,college,degree,year,skills,availability')
+    let query = getSupabase().from('profiles').select(Q.personCard)
       .neq('id', user.id).order('name');
     const term = escapeFilter(q);
     if (term) query = query.or(`name.ilike.%${term}%,bio.ilike.%${term}%,college.ilike.%${term}%`);

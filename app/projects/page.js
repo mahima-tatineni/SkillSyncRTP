@@ -9,6 +9,7 @@ import { escapeFilter, skillMatch } from '@/lib/format';
 import { PROJECT_STATUS } from '@/lib/constants';
 import ProjectCard from '@/components/ProjectCard';
 import { Container, EmptyState, ErrorBanner, Input, LinkBtn, PageHeader, Select, Spinner } from '@/components/common';
+import { Q } from '@/lib/queries';
 
 export default function ProjectsPage() {
   const { profile } = useAuth();
@@ -20,7 +21,7 @@ export default function ProjectsPage() {
   const { data, error, loading } = useAsync(async () => {
     let query = getSupabase()
       .from('projects')
-      .select('*, lead:profiles!projects_lead_id_fkey(id,name), project_members(count)')
+      .select(Q.projectList)
       .order('created_at', { ascending: false });
     const term = escapeFilter(q);
     if (term) query = query.or(`title.ilike.%${term}%,description.ilike.%${term}%`);
