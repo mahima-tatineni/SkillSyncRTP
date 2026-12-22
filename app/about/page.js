@@ -85,10 +85,10 @@ export default function About() {
               ) : (
                 <>
                   <Link 
-                    href="/users"
+                    href="/people"
                     className="inline-flex justify-center items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 focus:ring-offset-gray-900"
                   >
-                    Find Students
+                    Find People
                   </Link>
                   <Link 
                     href="/profile"

@@ -1,82 +1,31 @@
-'use client';
+import { Container, PageHeader, Card } from '@/components/common';
 
-import { useAuth } from '@/context/AuthContext';
-import { BookOpen, MessageSquare, Mail, HelpCircle } from 'lucide-react';
-import Link from 'next/link';
-import ContactForm from '@/components/ContactForm';
+export const metadata = { title: 'Help - SkillSync' };
+
+const faqs = [
+  ['How do I get started?', 'Create an account, then complete your profile with your skills and a short bio. A good profile is what helps other students find you.'],
+  ['How do I join a project?', 'Open any project that is recruiting and press "Request to join". The project lead gets a notification and can accept or decline. When accepted, you appear in the member list.'],
+  ['How do I start my own project?', 'Go to Projects → New project. Describe it, list the skills you need and set how many members you want. You become the lead automatically.'],
+  ['What is a collaboration request?', 'It is a direct message to another student ("let\'s work together") without tying it to a project. You can send one from their profile in People.'],
+  ['What are Shoutouts?', 'Quick posts asking for a specific skill, such as a designer for a hackathon. Others can see them and reach out. Close a shoutout when you have found someone.'],
+  ['Where do I see my requests?', 'On the Requests page: incoming requests you can accept or decline, and outgoing requests you can cancel. Bell notifications link there too.'],
+  ['I did not receive a confirmation email.', 'Check your spam folder. If the problem continues, ask the site administrator to verify your account.'],
+];
 
 export default function Help() {
-  const { user } = useAuth();
-
-  const supportOptions = [
-    {
-      title: 'Documentation',
-      description: 'Browse our comprehensive guides and tutorials',
-      icon: <BookOpen className="w-6 h-6 text-indigo-400" />,
-      link: '/resources'
-    },
-    {
-      title: 'Community Forum',
-      description: 'Connect with other users and get help',
-      icon: <MessageSquare className="w-6 h-6 text-indigo-400" />,
-      link: '#'
-    }
-  ];
-
   return (
-    <div className="py-12">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-12">
-          <h1 className="text-4xl font-bold text-white">Help Center</h1>
-          <p className="mt-2 text-gray-400">Find answers to common questions and get support</p>
-        </div>
-
-        {/* Search Section */}
-        <div className="mb-12">
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="Search for help..."
-              className="w-full px-4 py-3 bg-gray-800/50 border border-gray-700 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-            <button
-              className="absolute right-2 top-1/2 -translate-y-1/2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-md"
-            >
-              Search
-            </button>
-          </div>
-        </div>
-
-        {/* Support Options */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
-          {supportOptions.map((option, index) => (
-            <Link
-              key={index}
-              href={option.link}
-              className="bg-gray-800/50 p-6 rounded-lg border border-gray-700 hover:bg-gray-800 transition-colors"
-            >
-              <div className="flex items-center gap-3 mb-3">
-                {option.icon}
-                <h3 className="text-xl font-semibold text-white">{option.title}</h3>
-              </div>
-              <p className="text-gray-400">{option.description}</p>
-            </Link>
-          ))}
-        </div>
-
-        {/* Contact Form Section */}
-        <div className="bg-gray-800/50 rounded-lg p-8 border border-gray-700">
-          <div className="flex items-center gap-3 mb-4">
-            <HelpCircle className="w-6 h-6 text-indigo-400" />
-            <h2 className="text-2xl font-semibold text-white">Contact Support</h2>
-          </div>
-          <p className="text-gray-400 mb-6">
-            Our support team is here to help you with any questions or issues you might have.
-            We typically respond within 24 hours.
-          </p>
-          <ContactForm />
-        </div>
+    <Container className="max-w-3xl">
+      <PageHeader title="Help Center" subtitle="Answers to common questions" />
+      <div className="space-y-3">
+        {faqs.map(([q, a]) => (
+          <Card key={q} className="p-0">
+            <details className="group p-5">
+              <summary className="cursor-pointer list-none font-medium text-white marker:hidden">{q}</summary>
+              <p className="mt-3 text-gray-300">{a}</p>
+            </details>
+          </Card>
+        ))}
       </div>
-    </div>
+    </Container>
   );
-} 
+}
